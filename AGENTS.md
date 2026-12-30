@@ -1,93 +1,61 @@
-# Astro Blog - Agent Instructions
+# blog.juchunko.com
 
-This guide provides high-signal context and developer instructions to avoid common implementation mistakes.
+Bilingual (zh/en) blog of Taiwanese legislator Ju-Chun Ko (葛如鈞, 寶博士). Astro static site with React islands and Tailwind v4, served by a Cloudflare Worker that also handles the AI chat and summary APIs. Use `pnpm`.
 
----
+Most tasks here are writing or editing posts. This file covers only what the code doesn't make obvious.
 
-## 1. Key Developer Commands
+## Verify your change
 
-An agent must use the correct commands for testing, building, and verifying search behaviors:
+| You changed | Run |
+| --- | --- |
+| A post, author, or category | `pnpm build` (`pnpm check` does not catch broken images or MDX errors) |
+| `.ts`, `.tsx`, `.astro` | `pnpm check` and `pnpm test` |
+| Search, header, layouts, `BaseHead.astro` | the above, plus `pnpm verify:search` |
+| `src/worker/` | `pnpm build && pnpm preview:worker`, then call the endpoint |
+| Anything visual | `pnpm dev`, then look at it in light and dark mode, at mobile and desktop widths |
 
-*   **`pnpm dev`**: Standard Astro dev server (`http://localhost:4321`).
-    *   *Caution*: Proxies `/api` to production (`https://blog.juchunko.com`). It does NOT run local Worker APIs.
-*   **`pnpm build`**: Astro static build + runs Pagefind indexer into `./dist`.
-*   **`pnpm preview:worker`**: Runs Wrangler local development server (`wrangler dev`).
-    *   *Prerequisite*: You must build the static site (`pnpm build`) first.
-*   **`pnpm search:dev:index`**: Generates the Pagefind search database into `public/pagefind/` for local search testing under `pnpm dev`.
-*   **`pnpm verify:search`**: Highly focused verification script checking Pagefind tags (`data-pagefind-body`, etc.), header links, search autofocus, page structure, and SEO configurations. **Always run this when modifying search, headers, layouts, or main pages.**
-*   **`pnpm check`**: Essential for type-checking `.ts`, `.tsx`, and `.astro` files and validating frontmatter schemas. Runs `astro sync`, then `tsc --noEmit --runExternalCode`.
-    *   `.astro` support comes from `@astrojs/ts-content-mapper` (registered in `tsconfig.json`), which requires TypeScript 7.1+. Without `--runExternalCode`, `tsc` does not run the mapper. Do not use `astro check`; `@astrojs/check` is not installed.
+- `pnpm dev` proxies `/api` to **production**, so it never runs your local Worker code. `src/worker/index.ts` is also `@ts-nocheck`: a passing `pnpm check` says nothing about it.
+- `verify:search` matches source strings, not behavior. If a refactor breaks a check, confirm search still works before updating the check.
+- To use search under `pnpm dev`, first run `pnpm search:dev:index`.
+- Do not use `astro check`; `@astrojs/check` is not installed.
+- `pnpm run deploy` publishes to production and notifies search engines. Run it only when asked.
 
----
+## Posts
 
-## 2. Core Architecture Quirks & Gotchas
+Posts live in `src/content/blog/{zh,en}/<slug>.mdx`, journals in `src/content/blog/zh/journal/YYYY-MM-DD.mdx`. The frontmatter schema is `src/content.config.ts`; `author` and `categories` take filename IDs from `src/content/authors/` and `src/content/categories/`. Reuse existing categories.
 
-*   **Local API Development**: The actual API code resides in `src/worker/index.ts`. Because `pnpm dev` proxies all `/api` calls to production, you **cannot** test local changes to `/api/chat` or `/api/summary` using only the Astro dev server. You must run:
-    ```bash
-    pnpm build && pnpm preview:worker
-    ```
-*   **Pagefind Search**: Pagefind indexing normally only runs on production builds. To test search locally in dev, run `pnpm search:dev:index`. The database is written to `public/pagefind/`, which is ignored in `.gitignore`.
-*   **View Transitions Autofocus**: Direct `.focus()` calls fail immediately after Astro View Transitions. You must wrap them in a timeout inside the page load listener:
-    ```javascript
-    document.addEventListener("astro:page-load", () => {
-      setTimeout(() => input.focus(), 100);
-    });
-    ```
-*   **Showing/Hiding Grid Layouts**: Never toggle the Tailwind `hidden` class on a CSS Grid container as it kills the grid gap. Instead, control visibility via inline styles:
-    ```javascript
-    gridContainer.style.display = ""; // Show
-    gridContainer.style.display = "none"; // Hide
-    ```
-*   **TTS (Text-To-Speech) Pipeline**: Syncing speech segments is done via `scripts/sync-tts.sh`. It automatically processes newly pushed posts in `src/content/blog/**` in GitHub Actions on push, provided `TTS_API_TOKEN` is configured.
+- **Use `.mdx`, not `.md`.** The AI summary, AI chat, and TTS sync only find `.mdx` files.
+- **Give both languages the same slug.** That is what links the two versions. When you edit a post that has a translation, update both.
+- **Escape literal dollar signs as `\$`.** Otherwise `$5 to $10` renders as math.
+- **Inline math alone is unstyled.** KaTeX CSS loads only if the post body contains `$$` or `\[`.
+- **Facts are public record.** Posts name real people and cite figures under a legislator's name. Never invent or guess a quote, number, date, or source; flag what you can't verify. Don't change claims or tone beyond what was asked.
+- Chinese posts use Taiwanese Traditional Chinese wording.
 
----
+Commit posts directly to `main`: no branch, PR, or worktree. If `main` has moved, `git pull --rebase`; never create merge commits. Pushing a post triggers TTS generation, and the summary and chat APIs read post text from `main` on GitHub, so local edits don't reach them.
 
-## 3. Content Structure & Frontmatter Schema
+### Images
 
-*   **Locales**: Multi-language directories:
-    *   English: `src/content/blog/en/` (Default language is `en`)
-    *   Traditional Chinese: `src/content/blog/zh/`
-*   **Schema Configuration**: Defined in `src/content.config.ts` (not `src/content/config.ts`).
-*   **Related Entities**: Authors and Categories are loaded via JSON files:
-    *   Authors: `src/content/authors/<id>.json`
-    *   Categories: `src/content/categories/<id>.json`
-    *   *Reference format in post frontmatter*: Use the filename ID as reference (e.g. `author: "juchun-ko"`, `categories: ["legislative-diary"]`).
+- Put post images in `src/assets/images/<slug>/` and journal images in `src/assets/journal/<YYYYMMDD>/`, never in `public/`, which skips optimization.
+- Reference them by relative path in both `heroImage` and Markdown: `../../../assets/images/<slug>/cover.png`. Journals sit one level deeper.
+- In MDX, `<Image />` needs an imported image, not a path string.
+- Journals import `@/components/Journal.astro`, not `Journal.tsx`. Its `src` is relative to `src/assets/journal/`:
 
----
+  ```mdx
+  import Journal from "@/components/Journal.astro";
 
-## 4. UI Design & Aesthetic Constraints
+  <Journal title="中午" imgs={[{ src: "20240709/IMG_2582.jpeg" }]}>
+    內文
+  </Journal>
+  ```
 
-To match the existing professional, minimalist look (see `.agents/skills/blog-design/SKILL.md`):
+- `public/images/` is for assets referenced by literal URL, such as author avatars and `noise.svg`.
 
-*   **Borders**: Strictly use hairline translucent borders for all structural separations:
-    ```html
-    border border-black/10 dark:border-white/15
-    ```
-*   **Shadows**: Do NOT use shadows on content cards or general layouts. Shadows are reserved exclusively for contextual UI overlays like dropdowns, headers, and mobile menus.
-*   **Theme**: Grayscale monochromatic aesthetic.
+README.md still shows the old image paths and `Journal` usage. Follow this file instead.
 
----
+## Code
 
-## 5. Image Assets & Optimization
-
-*   **Hybrid Storage Architecture**:
-    *   **Blog Post Images**: All blog-post-specific images must be stored under `src/assets/images/` and `src/assets/journal/`. Do NOT store blog images in the `public/` folder, as this bypasses Astro's native build-time optimizations.
-    *   **Author Avatars & Global Icons**: Site-wide global assets (like `noise.svg`, `avatar.webp`, `cynthia.webp`, `Leo.webp`, etc.) MUST be kept in the `/public/images/` directory. This is because they are referenced statically as literal string paths inside layout files (`BaseHead.astro`), CSS background properties, Open Graph SEO metadata, and JSON content schemas (`src/content/authors/*.json`).
-*   **Astro Native Conversion**: Frontmatter `heroImage` uses Astro's native `image()` schema validation. The blog layouts and component grids use the `<Image />` component from `astro:assets` to automatically optimize and convert these images to WebP and AVIF during compilation.
-*   **Markdown/MDX Images**: Standard markdown image syntax (e.g. `![alt](../../../assets/images/...)`) with relative paths is automatically recognized and optimized by Astro's built-in image processor.
-*   **MDX Inline `<Image />`**: If using `<Image />` inside MDX files, you must import the image as a variable at the top of the file:
-    ```mdx
-    import { Image } from 'astro:assets';
-    import myImage from '../../../assets/images/post-images/pic.jpg';
-
-    <Image src={myImage} alt="Description" width={400} height={600} />
-    ```
-*   **Post-build Compression**: `@playform/compress` is enabled in `astro.config.mjs` to automatically perform fine-tuned post-build compression on all compiled images, HTML, CSS, and JS output files in the `dist/` directory, specifying `quality: 80` for WebP and `quality: 75` for AVIF.
-
----
-
-## 6. Git Workflow for Writing Posts
-
-*   **Write posts directly on `main`**: When writing or editing blog posts (`src/content/blog/**`), commit straight to the `main` branch.
-*   **Do NOT create a separate branch** (e.g. `post/<slug>`) or open a pull request for post work, and do not use a worktree for it.
-*   Keep history linear: if `main` has moved, use `git pull --rebase` — never create merge commits.
+- Read `.agents/skills/blog-design/SKILL.md` before any UI work. The look is grayscale and minimal: hairline borders (`border-black/10 dark:border-white/15`), and no shadows on content.
+- UI strings go in `src/i18n/ui.ts`, in both `en` and `zh`.
+- Pages use Astro view transitions, so page scripts must initialize on `astro:page-load`, not only on first load.
+- In `astro.config.mjs`, keep CSS compression off and the `<astro-island>` exclusion in place. Turning either back on breaks responsive styles or React hydration.
+- `src/data/taiwan-outlook/` holds audited figures. Read its README before changing the data or its charts.
