@@ -1,0 +1,38 @@
+---
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+import JournalEntry from "./Journal";
+
+interface Props {
+  title: string;
+  /** `src` is relative to `src/assets/journal/`, e.g. `20240708/053300.jpg`. */
+  imgs?: { src: string; alt?: string }[];
+}
+
+const MAX_WIDTH = 1600;
+const ROOT = "/src/assets/journal/";
+const files = import.meta.glob<{ default: ImageMetadata }>(
+  "/src/assets/journal/**/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}",
+);
+
+const { title, imgs = [] } = Astro.props;
+
+const images = await Promise.all(
+  imgs.map(async ({ src, alt }) => {
+    const load = files[ROOT + src];
+    if (!load) {
+      throw new Error(`Journal image not found: ${ROOT}${src}`);
+    }
+    const { default: image } = await load();
+    const optimized = await getImage({
+      src: image,
+      width: Math.min(image.width, MAX_WIDTH),
+    });
+    return { src: optimized.src, alt };
+  }),
+);
+---
+
+<JournalEntry client:only="react" title={title} imgs={images}>
+  <slot />
+</JournalEntry>
