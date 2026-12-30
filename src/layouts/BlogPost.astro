@@ -10,6 +10,7 @@ import { useTranslations, getLangFromUrl } from "../i18n/utils";
 import AIAssistant from "../components/agent/AIAssistant";
 import TTSPlayer from "../components/agent/TTSPlayer";
 import KeySummary from "../components/agent/KeySummary";
+import { generatedOgImage } from "../lib/og";
 import VideoPlayer from "../components/VideoPlayer.astro";
 
 type Props = { post: CollectionEntry<"blog"> };
@@ -136,7 +137,7 @@ const jsonLd = {
     <BaseHead
       title={title}
       description={description}
-      image={heroImage?.src}
+      image={heroImage ?? generatedOgImage(post.id)}
       alternateUrl={otherLangPost
         ? `/${otherLangPost.id.replace(/\.(md|mdx)$/, "")}`
         : undefined}

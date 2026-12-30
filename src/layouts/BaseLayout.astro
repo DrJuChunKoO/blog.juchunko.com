@@ -3,20 +3,22 @@ import BaseHead from "../components/BaseHead.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import { getLangFromUrl } from "../i18n/utils";
+import type { OgImage } from "../lib/og";
 
 interface Props {
   title: string;
   description: string;
+  image?: OgImage;
 }
 
-const { title, description } = Astro.props;
+const { title, description, image } = Astro.props;
 const lang = getLangFromUrl(Astro.url);
 ---
 
 <!doctype html>
 <html lang={lang}>
   <head>
-    <BaseHead title={title} description={description} />
+    <BaseHead title={title} description={description} image={image} />
     <script is:inline>
       (() => {
         try {

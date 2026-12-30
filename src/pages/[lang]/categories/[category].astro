@@ -16,6 +16,7 @@ import {
   paginateItems,
   type Language,
 } from "../../../lib/blog";
+import { generatedOgImage } from "../../../lib/og";
 
 export async function getStaticPaths() {
   const categories = await getCollection("categories");
@@ -46,7 +47,11 @@ const sourcePath = `/${currentLang}/categories/${categoryId}/`;
 <!doctype html>
 <html lang={lang}>
   <head>
-    <BaseHead title={`${categoryName}`} description={SITE_DESCRIPTION} />
+    <BaseHead
+      title={`${categoryName}`}
+      description={SITE_DESCRIPTION}
+      image={generatedOgImage(`${currentLang}/categories/${categoryId}`)}
+    />
   </head>
   <body>
     <a

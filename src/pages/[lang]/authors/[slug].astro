@@ -6,6 +6,7 @@ import type { GetStaticPaths } from "astro";
 import SocialIcon from "../../../components/SocialIcon.astro";
 import { useTranslations } from "../../../i18n/utils";
 import PostGrid from "../../../components/PostGrid.astro";
+import { generatedOgImage } from "../../../lib/og";
 
 type Language = keyof typeof languages;
 
@@ -65,7 +66,11 @@ const personJsonLd = {
 };
 ---
 
-<BaseLayout title={pageTitle} description={pageDescription}>
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  image={generatedOgImage(`${lang}/authors/${author.id}`)}
+>
   <script is:inline type="application/ld+json" set:html={JSON.stringify(personJsonLd)} />
   
   <div class="space-y-12">
