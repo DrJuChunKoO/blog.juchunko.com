@@ -50,8 +50,6 @@ Commit posts directly to `main`: no branch, PR, or worktree. If `main` has moved
 
 - `public/images/` is for assets referenced by literal URL, such as author avatars and `noise.svg`.
 
-README.md still shows the old image paths and `Journal` usage. Follow this file instead.
-
 ## Code
 
 - Read `.agents/skills/blog-design/SKILL.md` before any UI work. The look is grayscale and minimal: hairline borders (`border-black/10 dark:border-white/15`), and no shadows on content.
