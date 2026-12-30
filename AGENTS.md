@@ -15,7 +15,8 @@ An agent must use the correct commands for testing, building, and verifying sear
     *   *Prerequisite*: You must build the static site (`pnpm build`) first.
 *   **`pnpm search:dev:index`**: Generates the Pagefind search database into `public/pagefind/` for local search testing under `pnpm dev`.
 *   **`pnpm verify:search`**: Highly focused verification script checking Pagefind tags (`data-pagefind-body`, etc.), header links, search autofocus, page structure, and SEO configurations. **Always run this when modifying search, headers, layouts, or main pages.**
-*   **`npx astro check`**: Essential for type-checking and frontmatter schema validation across `.astro` components.
+*   **`pnpm check`**: Essential for type-checking `.ts`, `.tsx`, and `.astro` files and validating frontmatter schemas. Runs `astro sync`, then `tsc --noEmit --runExternalCode`.
+    *   `.astro` support comes from `@astrojs/ts-content-mapper` (registered in `tsconfig.json`), which requires TypeScript 7.1+. Without `--runExternalCode`, `tsc` does not run the mapper. Do not use `astro check`; `@astrojs/check` is not installed.
 
 ---
 
